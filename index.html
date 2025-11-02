@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional Tic-Tac-Toe</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDF2F8; /* Light Pale Pink Background */
+        }       
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 8px; /* Consistent gap */
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+        .cell {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 120px;
+            font-size: 4.5rem; 
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+            user-select: none;
+            color: #CFCFCF;
+            background-color: #ffffff; 
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); 
+        }
+        /* Cell Hover Effect */
+        .cell:hover:not(.disabled):not(.filled) {
+            background-color: #FCE7F6; 
+            transform: scale(1.02); 
+        }       
+        .cell.filled {
+            cursor: default;
+        }        
+        .cell.x-color { color: #00A896; } 
+        .cell.o-color { color: #EF476F; }     
+        .cell.win {
+            background-color: #38B000; 
+            color: white;
+            animation: pulse 0.5s infinite alternate;
+            box-shadow: 0 4px 20px rgba(56, 176, 0, 0.5); 
+        }
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.04); }
+        }
+        @media (max-width: 600px) {
+            .cell {
+                height: 90px;
+                font-size: 3rem;
+            }
+            .board-grid {
+                gap: 6px;
+                max-width: 95vw;
+            }
+        }
+    </style>
+</head>
+<body class="p-4 flex flex-col items-center min-h-screen">
+    <div class="w-full max-w-lg p-8 bg-white rounded-xl shadow-xl space-y-8">
+        <h1 class="text-4xl font-extrabold text-center text-gray-800 border-b-2 border-gray-200 pb-4">
+            Tic-Tac-Toe Engine
+        </h1>
+        <div class="flex flex-col sm:flex-row justify-between items-center space-y-4 sm:space-y-0">           
+            <div class="flex space-x-3 w-full sm:w-auto">
+                <button id="mode-toggle" class="flex-1 px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition duration-200 shadow-md transform hover:scale-[1.02] active:scale-100">
+                    Switch Mode: Player vs Player
+                </button>
+                <button onclick="newGame()" class="flex-1 px-4 py-2 bg-green-500 text-white font-semibold rounded-lg hover:bg-green-600 transition duration-200 shadow-md transform hover:scale-[1.02] active:scale-100">
+                    New Game
+                </button>
+            </div>
+            <p id="status-display" class="text-xl font-bold text-indigo-700 w-full sm:w-auto text-center sm:text-right pt-3 sm:pt-0">Player X's Turn</p>
+        </div>
+        <div id="game-board" class="board-grid rounded-lg p-3 bg-pink-100 shadow-inner">
+        </div>
+        <div id="message-modal" class="hidden fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center p-4 z-50 transition-opacity" onclick="closeModal()">
+            <div class="bg-white p-10 rounded-xl shadow-2xl text-center max-w-sm w-full transition-transform transform scale-100" onclick="event.stopPropagation()">
+                <h3 id="modal-title" class="text-3xl font-extrabold text-gray-900 mb-4">Game Over!</h3>
+                <p id="modal-message" class="text-xl text-gray-700 mb-8">X Wins!</p>
+                <button onclick="newGame(); closeModal();" class="w-full py-3 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition duration-150 shadow-md transform hover:scale-[1.01]">
+                    Play Again
+                </button>
+            </div>
+        </div>
+    </div>
+    <script>
+        // --- Game State Variables ---
+        let board; // Array representing the 3x3 board
+        let currentPlayer; // 'X' or 'O'
+        let gameActive; // Boolean to check if the game is still running
+        let gameMode; // 'PvP' or 'PvC' (Player vs Computer)
+        let winningCombination; // Stores the indices of the winning line
+        // --- DOM Elements ---
+        const boardElement = document.getElementById('game-board');
+        const statusDisplay = document.getElementById('status-display');
+        const modeToggleBtn = document.getElementById('mode-toggle');
+        const messageModal = document.getElementById('message-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const WINNING_CONDITIONS = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // Columns
+            [0, 4, 8], [2, 4, 6]             // Diagonals
+        ];
+        function initializeGame() {
+            gameMode = 'PvP';
+            modeToggleBtn.textContent = 'Switch Mode: Player vs Player';
+            modeToggleBtn.addEventListener('click', toggleMode);
+            createBoardCells();
+            newGame();
+        }
+        function createBoardCells() {
+            boardElement.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const cell = document.createElement('div');
+                cell.classList.add('cell', 'rounded-lg');
+                cell.setAttribute('data-index', i);
+                cell.addEventListener('click', () => handleCellClick(i));
+                boardElement.appendChild(cell);
+            }
+        }
+        function newGame() {
+            board = Array(9).fill('');
+            currentPlayer = 'X';
+            gameActive = true;
+            winningCombination = null;
+            statusDisplay.textContent = `Player X's Turn`;
+            statusDisplay.classList.remove('text-green-600', 'text-red-600', 'text-gray-600');
+            statusDisplay.classList.add('text-indigo-700');
+            document.querySelectorAll('.cell').forEach(cell => {
+                cell.textContent = '';
+                cell.classList.remove('x-color', 'o-color', 'win', 'filled', 'disabled');
+            });
+        }
+        function toggleMode() {
+            if (gameMode === 'PvP') {
+                gameMode = 'PvC';
+                modeToggleBtn.textContent = 'Switch Mode: Player vs Computer';
+            } else {
+                gameMode = 'PvP';
+                modeToggleBtn.textContent = 'Switch Mode: Player vs Player';
+            }
+            newGame();
+        }
+        function handleCellClick(index) {
+            if (!gameActive || board[index] !== '' || (gameMode === 'PvC' && currentPlayer === 'O')) {
+                return;
+            }
+            makeMove(index, currentPlayer);           
+            if (checkGameEnd()) return;          
+            switchPlayer();
+            if (gameActive && gameMode === 'PvC' && currentPlayer === 'O') {
+                document.querySelectorAll('.cell').forEach(cell => cell.classList.add('disabled')); 
+                setTimeout(() => {
+                    computerMove();
+                    document.querySelectorAll('.cell').forEach(cell => cell.classList.remove('disabled')); 
+                }, 500);
+            }
+        }
+        function makeMove(index, player) {
+            board[index] = player;
+            const cell = boardElement.querySelector(`[data-index="${index}"]`);
+            cell.textContent = player;
+            cell.classList.add('filled');
+            cell.classList.add(player === 'X' ? 'x-color' : 'o-color');
+        }
+        function checkGameEnd() {
+            const winner = checkWinner();
+            if (winner) {
+                gameActive = false;
+                handleWin(winner);
+                return true;
+            } else if (!board.includes('')) {
+                gameActive = false;
+                handleDraw();
+                return true;
+            }
+            return false;
+        }
+        function switchPlayer() {
+            currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+            statusDisplay.textContent = gameActive ? (
+                gameMode === 'PvC' && currentPlayer === 'O' ? "Computer's Turn" : `Player ${currentPlayer}'s Turn`
+            ) : '';
+        }
+        function checkWinner() {
+            for (const [a, b, c] of WINNING_CONDITIONS) {
+                if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+                    winningCombination = [a, b, c];
+                    return board[a];
+                }
+            }
+            return null;
+        }
+        function handleWin(winner) {
+            winningCombination.forEach(index => {
+                boardElement.querySelector(`[data-index="${index}"]`).classList.add('win');
+            });
+            const winnerText = (gameMode === 'PvC' && winner === 'O') ? 'Computer Wins!' : `Player ${winner} Wins!`;
+            statusDisplay.textContent = winnerText;
+            statusDisplay.classList.remove('text-indigo-700');
+            statusDisplay.classList.add('text-green-600');
+            openModal('Winner!', winnerText);
+        }
+        function handleDraw() {
+            const drawText = "It's a Draw!";
+            statusDisplay.textContent = drawText;
+            statusDisplay.classList.remove('text-indigo-700');
+            statusDisplay.classList.add('text-gray-600');
+            openModal('Draw Game!', drawText);
+        }
+        function computerMove() {
+            if (!gameActive) return;
+            const aiPlayer = 'O';
+            const humanPlayer = 'X';
+            const availableMoves = board.map((val, idx) => val === '' ? idx : null).filter(val => val !== null);
+            // 1. Check for a winning move (AI)
+            let bestMove = findWinningOrBlockingMove(aiPlayer);
+            if (bestMove !== null) return finalizeMove(bestMove);
+            // 2. Block the opponent's winning move
+            bestMove = findWinningOrBlockingMove(humanPlayer);
+            if (bestMove !== null) return finalizeMove(bestMove);
+            // 3. Take the center (index 4)
+            if (board[4] === '') return finalizeMove(4);
+            // 4. Take a corner (0, 2, 6, 8)
+            const corners = [0, 2, 6, 8].filter(idx => board[idx] === '');
+            if (corners.length > 0) {
+                bestMove = corners[Math.floor(Math.random() * corners.length)];
+                return finalizeMove(bestMove);
+            }
+            // 5. Take any remaining side (1, 3, 5, 7) - (Random choice)
+            if (availableMoves.length > 0) {
+                bestMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
+                finalizeMove(bestMove);
+            }
+        }
+        function findWinningOrBlockingMove(player) {
+            for (const condition of WINNING_CONDITIONS) {
+                const [a, b, c] = condition;
+                const spots = [a, b, c].map(index => board[index]);
+                const emptyIndex = [a, b, c].find(index => board[index] === '');                
+                if (emptyIndex !== undefined) {
+                    const filledCount = spots.filter(spot => spot === player).length;
+                    if (filledCount === 2) {
+                        return emptyIndex;
+                    }
+                }
+            }
+            return null;
+        }
+        function finalizeMove(index) {
+            makeMove(index, currentPlayer);
+            if (checkGameEnd()) return;
+            switchPlayer();
+        }
+        function openModal(title, message) {
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            messageModal.classList.remove('hidden');
+        }
+        function closeModal() {
+            messageModal.classList.add('hidden');
+        }
+        window.onload = initializeGame;
+    </script>
+</body>
+</html>
